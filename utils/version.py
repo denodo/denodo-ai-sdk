@@ -1,1 +1,1 @@
-AI_SDK_VERSION = "1.5"
+AI_SDK_VERSION = "1.5.1"

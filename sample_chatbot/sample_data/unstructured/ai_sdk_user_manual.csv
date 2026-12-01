@@ -35,7 +35,7 @@ The AI SDK is also included as part of the [Denodo Express](https://community.de
 
 *To execute the AI SDK, you will need the following environment setup:*
 
-* **Python 3.11/3.12/3.13**  
+* **Python 3.11/3.12/3.13/3.14**  
 * A **Denodo 9.0.5 or higher** (either Express or Enterprise Plus license is required) instance, **with cache enabled**.  
 * A minimum of **2 cores**  
 * A minimum of **2GB RAM**  
@@ -212,7 +212,7 @@ To stop the foreground processes, type exit and press Enter, press Ctrl+C, or se
 To execute only the API endpoints, without the chatbot, you can run *python run.py api*.
 
 * The **Swagger documentation** for the AI SDK API will be available in {API\_HOST}/docs.  
-* The **AI SDK API logs** can be found in the file logs/api.log.
+* The **AI SDK API logs** can be found in the file data/api/logs/
 
 There is a sample api/example.py file that showcases how to call the AI SDK endpoints.
 
@@ -238,7 +238,7 @@ This command assumes your Denodo instance is using host localhost, GRPC port 999
 
 Once the command has executed successfully, a ‘samples\_bank’ database will be created in your VDP server, the cache of the VDP server will be enabled, the Data Marketplace will be synchronized with the VDP server, the AI SDK will be launched (in the port 8008 by default) and the chatbot will be accessible through the following URL: [**http\://localhost:9992**](http://localhost:9992)
 
-With the chatbot now running, you will find the logs in the **logs/sample\_chatbot.log** file.
+With the chatbot now running, you will find the logs in the **data/sample\_chatbot/logs/** folder.
 
 You will also be able to leverage the sample chatbot’s decision-making, by **uploading a UTF-8 encoded CSV file that contains unstructured data**.  To do this, simply click on the green button at the top-right of the header and upload your CSV file. You must include a description of the contents of the CSV file so that the LLM can correctly decide when it needs to search in the CSV file. 
 
@@ -256,7 +256,7 @@ First, run the command *python run.py both* to launch both the AI SDK APIs and t
 
 Then, you can either call the getMetadata endpoint or use the Sync VectorDB button in the sample chatbot UI with the database or tags you want to vectorize. Once the vector store is populated, you can ask questions using either the answerQuestion endpoint or the chatbot itself.
 
-With the chatbot also running, you will find the logs in the **logs/sample\_chatbot.log file**.
+With the chatbot also running, you will find the logs in the **data/sample\_chatbot/logs/ folder**.
 
 You will also be able to leverage the sample chatbot’s decision-making, by uploading a **UTF-8 encoded CSV file that contains unstructured data**.  To do this, simply click on the green button at the top-right of the header and upload your CSV file. You must include a description of the contents of the CSV file so that the LLM can correctly decide when it needs to search in the CSV file. 
 
@@ -453,7 +453,7 @@ DeepQuery leverages an advanced set of configurations to customize its behavior.
 
 Getting the AI SDK set up in production is simple, simply by using the flag –production with run.py. For example:
 
-python run.py api –production
+python run.py api –-production
 
 This will launch Gunicorn (ASGI server) to handle incoming requests on UNIX or Uvicorn on Windows. Some configuration parameters that might be useful in production:
 
@@ -464,6 +464,53 @@ This will launch Gunicorn (ASGI server) to handle incoming requests on UNIX or U
 As of version 0.7, the sample chatbot that comes with the AI SDK **is not suitable for a production environment.**
 
 Also, **Chroma is not a suitable vector store for production**, as it does not handle large queries and concurrency well. Please look at deploying PGVector or OpenSearch in production.
+
+#### Running as a Windows Service
+
+The Denodo AI SDK provides built-in support to run as a native Windows Service. This allows the API and sample chatbot to run continuously in the background, start automatically on system boot, and operate unattended without requiring an active user desktop session.  
+All service-related files and scripts are located in the ***bin/windows/ folder***.
+
+##### Prerequisites
+
+Ensure you have completed all steps in the Installation section beforehand.
+
+##### Configuration (service.env)
+
+You can customize how the service behaves by creating a configuration file in *bin/windows/*:
+
+1. Copy or rename *bin/windows/service.env.example* to *bin/windows/service.env*.  
+2. Adjust the settings as needed:
+
+| Setting | Default | Description |
+| :---- | :---- | :---- |
+| DENODO\_AI\_SDK\_SERVICE\_STARTUP | *manual* | Specifies the service initialization mode in Windows: **auto** (launches automatically during boot), **delayed** (postponed automatic execution), **manual**, or **disabled**. |
+| DENODO\_AI\_SDK\_SERVICE\_MODE | *both* | Determines which modules to execute: **both** (FastAPI server alongside the UI), **api**, or **sample\_chatbot**. |
+| DENODO\_AI\_SDK\_SERVICE\_VENV\_DIR | *(auto-detect)* | Defines the virtual environment directory name or path (optional). When unconfigured, it automatically locates *venv* or *.venv* within the root folder. |
+| DENODO\_AI\_SDK\_SERVICE\_MCP | *0* | Assign to **1** to activate the remote MCP endpoint functionality. |
+| DENODO\_AI\_SDK\_SERVICE\_LOG\_LEVEL | *INFO* | Controls the logging verbosity output (**DEBUG**, **INFO**). |
+| DENODO\_AI\_SDK\_SERVICE\_TIMEOUT | *(SDK default)* | Time limit in seconds to await responses from the API and UI health checks during initialization. |
+| DENODO\_AI\_SDK\_SERVICE\_MAX\_LOG\_SIZE | *1* | Sets the upper limit for log file sizes in megabytes before trigger-based file rotation occurs. |
+| DENODO\_AI\_SDK\_SERVICE\_MAX\_LOG\_FILES | *5* | Defines the maximum quantity of historical session log entries preserved under the *data/api/logs/* directory. |
+| DENODO\_AI\_SDK\_SERVICE\_PAUSE\_ON\_ERROR | *0* | Controls terminal error handling: **0** (disabled / exits immediately for automated CI/CD workflows), **1** (suspends the console window upon failure to allow manual troubleshooting). |
+
+**NOTE:** Configuration parameters can be specified within *service.env* or configured directly as system environment variables. In the event of conflicting declarations, values declared in *service.env* take priority.
+
+##### Execution and Management
+
+Administrative batch scripts are provided in the ***bin/windows/ folder*** to manage the service lifecycle without manual console intervention (elevated UAC privileges will be requested automatically when required):
+
+- **install\_service.bat**: Registers DenodoAISDK in the Windows Service Control Manager and launches all configured modules.  
+- **stop\_service.bat**: Terminates the active background processes and releases bound network sockets.  
+- **start\_service.bat**: Re-executes the service instance after a manual stop operation.  
+- **uninstall\_service.bat**: Unregisters and completely removes the service configuration from the system.
+
+##### Logging and Troubleshooting
+
+- **Service Log Files**. Session outputs are logged to the **data/api/ogs/service\_YYYYMMDD\_HHMMSS.log** path, featuring automatic file rotation and retention controls based on your setup.  
+- **Windows Event Viewer**. Lifecycle occurrences (initialization, termination, or failures) are logged under Windows Logs \> Application with source designation **DenodoAISDK**.  
+- **Interactive Debugging**. To troubleshoot initialization errors directly within your shell, navigate to *bin/windows/* using an elevated prompt and execute:
+
+python service.py debug
 
 ### Vector Stores
 
@@ -548,7 +595,7 @@ To configure it:
 
 ### Sample chatbot
 
-Please carefully go through the *sample\_chatbot/chatbot\_config.env.example* template for more information on the advanced configuration possibilities of the sample chatbot.
+Please carefully go through the *sample\_chatbot/utils/chatbot\_config.env.example* template for more information on the advanced configuration possibilities of the sample chatbot.
 
 #### How to create custom agents in the sample chatbot
 
@@ -587,7 +634,7 @@ This makes it easy to create focused chatbot experiences for specific teams or w
 
 ### Observability and tracing
 
-The log files generated in the logs/ folder of the AI SDK are useful to debug specific errors/functionality. However, to properly review the complete flow of the AI SDK there is compatibility with an open-source LLM observability and tracing tool called Langfuse.
+The log files generated in the data/api/logs/ folder of the AI SDK are useful to debug specific errors/functionality. However, to properly review the complete flow of the AI SDK there is compatibility with an open-source LLM observability and tracing tool called Langfuse.
 
 To configure it, simply fill out the following variables in the sdk\_config.env and chatbot\_config.env configuration files:
 
@@ -805,8 +852,8 @@ Non-streaming endpoints are better suited for programmatic access or when you’
 
 If you encounter issues, you can check the following log files to help diagnose the problem:
 
-1\. **AI SDK API log file**: This log file (located in *logs/api.log*) contains information about the API server's operations.  
-2\. **Sample chatbot log**: This log file (located in *logs/sample\_chatbot.log*) provides details about the chatbot's activities.  
+1\. **AI SDK API log file**: This log file (located in *data/api/logs/*) contains information about the API server's operations.  
+2\. **Sample chatbot log**: This log file (located in *data/sample\_chatbot/logs/*) provides details about the chatbot's activities.  
 3\. **Denodo Data Marketplace log**: Located in {DENODO\_HOME}/logs/vdp-data-catalog/ **within the Denodo installation folder**, this log can provide insights into Data Marketplace-related issues.
 
 Reviewing these log files can help you identify error messages, warnings, or other relevant information to troubleshoot the problem.

@@ -1,3 +1,8 @@
+version 1.5.1 - 20261201
+----------------------
+
+- Updated pinned dependencies so a clean requirements.txt install succeeds on Python 3.14
+
 version 1.5 - 20261120
 ----------------------
 

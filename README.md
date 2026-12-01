@@ -21,7 +21,7 @@ The complete user manual for the Denodo AI SDK is available [here](https://commu
 
 The AI SDK requires:
 
-- Python 3.11/3.12/3.13
+- Python 3.11/3.12/3.13/3.14
 - A Denodo 9.0.5 or higher (either Express or Enterprise Plus license is required) instance, with cache enabled.
 - An LLM provider
 - An embeddings model provider
